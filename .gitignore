@@ -2,3 +2,7 @@
 /flow.md
 /decision.md
 /COMMIT_HISTORY.md
+
+# Local Python files
+/.venv/
+__pycache__/
