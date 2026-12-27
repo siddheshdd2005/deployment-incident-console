@@ -15,3 +15,15 @@ python3 -m venv .venv
 ```
 
 From another terminal, run `curl -i http://127.0.0.1:8000/health`. The response should be HTTP `200` with `{"status":"ok"}`.
+
+## Run PostgreSQL locally
+
+With Docker running and the Python dependencies installed, set a local database password and start PostgreSQL from the repository root.
+
+```bash
+export POSTGRES_PASSWORD='replace-with-a-local-password'
+docker compose up -d --wait db
+.venv/bin/python -m backend.db
+```
+
+The connection check should print `Connected to PostgreSQL database incidents`. The database listens on `127.0.0.1:55432` and stores data in a named Docker volume. Use the same password when reusing the volume.
