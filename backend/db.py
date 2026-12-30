@@ -12,7 +12,8 @@ def create_db_engine() -> Engine:
             host="127.0.0.1",
             port=55432,
             database="incidents",
-        )
+        ),
+        pool_pre_ping=True,
     )
 
 

@@ -38,3 +38,23 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 --single-transaction \
 ```
 
 The seed loads a deployment at `2026-01-15 12:00 UTC` for `checkout-api`, alongside latency windows and request logs from `11:50` to `12:10 UTC`. Checkout slows after the deployment, and `/cart` stays stable. Run the same command again to restore the demo records without creating duplicates.
+
+## Create and list incidents
+
+From the shell where `POSTGRES_PASSWORD` is set, initialize the incident table and start the API. You can rerun the initialization with an existing database.
+
+```bash
+.venv/bin/python -m backend.incidents
+.venv/bin/python -m uvicorn backend.main:app
+```
+
+From another terminal, create an incident covering the checkout demo window and list the saved incidents.
+
+```bash
+curl -fsS http://127.0.0.1:8000/incidents \
+  -H 'Content-Type: application/json' \
+  -d '{"service":"checkout-api","window_start":"2026-01-15T11:50:00Z","window_end":"2026-01-15T12:10:00Z"}'
+curl -fsS http://127.0.0.1:8000/incidents
+```
+
+The create request returns HTTP `201` and the saved incident ID. Both timestamps require a time zone, and the end must be later than the start.
