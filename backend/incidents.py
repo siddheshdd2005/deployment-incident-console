@@ -20,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from backend.db import create_db_engine
+from backend.evidence import IncidentEvidence, query_evidence
 
 metadata = MetaData()
 incidents = Table(
@@ -84,6 +85,28 @@ def create_incident(incident: IncidentCreate, connection: IncidentConnection) ->
 def list_incidents(connection: IncidentConnection) -> list[Incident]:
     rows = connection.execute(select(incidents).order_by(incidents.c.id)).mappings()
     return [Incident.model_validate(row) for row in rows]
+
+
+@router.get("/{incident_id}/events")
+def list_incident_events(incident_id: int, connection: IncidentConnection) -> IncidentEvidence:
+    connection.execution_options(isolation_level="REPEATABLE READ")
+    incident = connection.execute(
+        select(incidents).where(incidents.c.id == incident_id)
+    ).mappings().one_or_none()
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+
+    try:
+        return query_evidence(
+            connection,
+            service=incident["service"],
+            window_start=incident["window_start"],
+            window_end=incident["window_end"],
+        )
+    except ProgrammingError as error:
+        if isinstance(error.orig, UndefinedTable):
+            raise HTTPException(status_code=503, detail="Initialize the evidence tables first") from error
+        raise
 
 
 if __name__ == "__main__":

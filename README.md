@@ -58,3 +58,15 @@ curl -fsS http://127.0.0.1:8000/incidents
 ```
 
 The create request returns HTTP `201` and the saved incident ID. Both timestamps require a time zone, and the end must be later than the start.
+
+## Read incident evidence
+
+Load the checkout slowdown scenario, then use the ID returned when you create the incident. Replace `1` with your incident ID.
+
+```bash
+curl -fsS http://127.0.0.1:8000/incidents/1/events
+```
+
+The response groups source records into `deployment_events`, `latency_metrics`, and `request_logs`, with each group ordered by time and record ID. All records match the saved incident's service. Deployments and logs include the start time and exclude the end time. A latency bucket is returned only when its entire window fits inside the incident window.
+
+An unknown incident ID returns HTTP `404`. An existing incident with no matching evidence returns three empty lists.
