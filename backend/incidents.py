@@ -87,21 +87,26 @@ def list_incidents(connection: IncidentConnection) -> list[Incident]:
     return [Incident.model_validate(row) for row in rows]
 
 
+def find_incident(connection: Connection, incident_id: int) -> Incident | None:
+    row = connection.execute(
+        select(incidents).where(incidents.c.id == incident_id)
+    ).mappings().one_or_none()
+    return Incident.model_validate(row) if row is not None else None
+
+
 @router.get("/{incident_id}/events")
 def list_incident_events(incident_id: int, connection: IncidentConnection) -> IncidentEvidence:
     connection.execution_options(isolation_level="REPEATABLE READ")
-    incident = connection.execute(
-        select(incidents).where(incidents.c.id == incident_id)
-    ).mappings().one_or_none()
+    incident = find_incident(connection, incident_id)
     if incident is None:
         raise HTTPException(status_code=404, detail="Incident not found")
 
     try:
         return query_evidence(
             connection,
-            service=incident["service"],
-            window_start=incident["window_start"],
-            window_end=incident["window_end"],
+            service=incident.service,
+            window_start=incident.window_start,
+            window_end=incident.window_end,
         )
     except ProgrammingError as error:
         if isinstance(error.orig, UndefinedTable):

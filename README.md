@@ -70,3 +70,13 @@ curl -fsS http://127.0.0.1:8000/incidents/1/events
 The response groups source records into `deployment_events`, `latency_metrics`, and `request_logs`, with each group ordered by time and record ID. All records match the saved incident's service. Deployments and logs include the start time and exclude the end time. A latency bucket is returned only when its entire window fits inside the incident window.
 
 An unknown incident ID returns HTTP `404`. An existing incident with no matching evidence returns three empty lists.
+
+## Build an incident timeline
+
+After loading the seed and creating an incident, run the timeline from the shell where `POSTGRES_PASSWORD` is set. Replace `1` with the saved incident ID.
+
+```bash
+.venv/bin/python -m backend.timeline 1
+```
+
+The command prints a JSON timeline. Deployments are ordered by deployment time and metrics by the end of their measurement window. Each p95 change compares adjacent windows for the same endpoint and cites both metric IDs. In the checkout demo, it reports a 710 ms increase for `/checkout` during the `12:00` to `12:10 UTC` window.

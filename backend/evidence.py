@@ -31,15 +31,18 @@ class RequestLog(BaseModel):
     message: str
 
 
-class IncidentEvidence(BaseModel):
+class TimelineEvidence(BaseModel):
     deployment_events: list[DeploymentEvent]
     latency_metrics: list[LatencyMetric]
+
+
+class IncidentEvidence(TimelineEvidence):
     request_logs: list[RequestLog]
 
 
-def query_evidence(
+def query_timeline_evidence(
     connection: Connection, *, service: str, window_start: datetime, window_end: datetime
-) -> IncidentEvidence:
+) -> TimelineEvidence:
     scope = {"service": service, "window_start": window_start, "window_end": window_end}
 
     deployments = connection.execute(text("""
@@ -56,6 +59,19 @@ def query_evidence(
         ORDER BY window_start, id
     """), scope).mappings().all()
 
+    return TimelineEvidence.model_validate({
+        "deployment_events": deployments,
+        "latency_metrics": metrics,
+    })
+
+
+def query_evidence(
+    connection: Connection, *, service: str, window_start: datetime, window_end: datetime
+) -> IncidentEvidence:
+    timeline_evidence = query_timeline_evidence(
+        connection, service=service, window_start=window_start, window_end=window_end
+    )
+    scope = {"service": service, "window_start": window_start, "window_end": window_end}
     logs = connection.execute(text("""
         SELECT id, service, endpoint, version, occurred_at, duration_ms, message
         FROM request_logs
@@ -63,8 +79,8 @@ def query_evidence(
         ORDER BY occurred_at, id
     """), scope).mappings().all()
 
-    return IncidentEvidence.model_validate({
-        "deployment_events": deployments,
-        "latency_metrics": metrics,
-        "request_logs": logs,
-    })
+    return IncidentEvidence(
+        deployment_events=timeline_evidence.deployment_events,
+        latency_metrics=timeline_evidence.latency_metrics,
+        request_logs=[RequestLog.model_validate(row) for row in logs],
+    )
