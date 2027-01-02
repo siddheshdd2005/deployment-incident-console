@@ -71,16 +71,39 @@ def query_evidence(
     timeline_evidence = query_timeline_evidence(
         connection, service=service, window_start=window_start, window_end=window_end
     )
-    scope = {"service": service, "window_start": window_start, "window_end": window_end}
+    return IncidentEvidence(
+        deployment_events=timeline_evidence.deployment_events,
+        latency_metrics=timeline_evidence.latency_metrics,
+        request_logs=query_request_logs(
+            connection, service=service, window_start=window_start, window_end=window_end
+        ),
+    )
+
+
+def query_request_logs(
+    connection: Connection,
+    *,
+    service: str,
+    window_start: datetime,
+    window_end: datetime,
+    endpoint: str | None = None,
+    version: str | None = None,
+    limit: int | None = None,
+) -> list[RequestLog]:
     logs = connection.execute(text("""
         SELECT id, service, endpoint, version, occurred_at, duration_ms, message
         FROM request_logs
         WHERE service = :service AND occurred_at >= :window_start AND occurred_at < :window_end
+          AND endpoint = COALESCE(:endpoint, endpoint)
+          AND version = COALESCE(:version, version)
         ORDER BY occurred_at, id
-    """), scope).mappings().all()
-
-    return IncidentEvidence(
-        deployment_events=timeline_evidence.deployment_events,
-        latency_metrics=timeline_evidence.latency_metrics,
-        request_logs=[RequestLog.model_validate(row) for row in logs],
-    )
+        LIMIT :limit
+    """), {
+        "service": service,
+        "window_start": window_start,
+        "window_end": window_end,
+        "endpoint": endpoint,
+        "version": version,
+        "limit": limit,
+    }).mappings().all()
+    return [RequestLog.model_validate(row) for row in logs]

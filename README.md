@@ -80,3 +80,13 @@ After loading the seed and creating an incident, run the timeline from the shell
 ```
 
 The command prints a JSON timeline. Deployments are ordered by deployment time and metrics by the end of their measurement window. Each p95 change compares adjacent windows for the same endpoint and cites both metric IDs. In the checkout demo, it reports a 710 ms increase for `/checkout` during the `12:00` to `12:10 UTC` window.
+
+## Rank incident hypotheses
+
+Install the current requirements and set `GOOGLE_API_KEY` or `GEMINI_API_KEY` in the shell where `POSTGRES_PASSWORD` is set. Replace `1` with the saved incident ID.
+
+```bash
+.venv/bin/python -m backend.diagnosis 1
+```
+
+The command sends the saved incident, its timeline, and logs retrieved by the diagnosis tool to Gemini. It prints ranked hypotheses with evidence IDs from those records. Use the seeded incident to try the command with synthetic data.

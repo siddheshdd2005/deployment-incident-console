@@ -3,3 +3,5 @@ uvicorn
 sqlalchemy
 psycopg[binary]
 langgraph
+langchain
+langchain-google-genai

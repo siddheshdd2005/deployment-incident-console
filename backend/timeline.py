@@ -11,7 +11,7 @@ from typing_extensions import NotRequired
 
 from backend.db import create_db_engine
 from backend.evidence import DeploymentEvent, LatencyMetric, query_timeline_evidence
-from backend.incidents import find_incident
+from backend.incidents import Incident, find_incident
 
 
 class TimelineEntry(BaseModel):
@@ -35,6 +35,7 @@ class TimelineResult(BaseModel):
 
 class TimelineState(TypedDict):
     incident_id: int
+    incident: NotRequired[Incident]
     timeline: NotRequired[TimelineResult]
 
 
@@ -69,7 +70,7 @@ def find_latency_changes(metrics: list[LatencyMetric]) -> list[LatencyChange]:
     return changes
 
 
-def timeline_node(state: TimelineState, runtime: Runtime[TimelineContext]) -> dict[str, TimelineResult]:
+def timeline_node(state: TimelineState, runtime: Runtime[TimelineContext]) -> dict[str, Incident | TimelineResult]:
     incident_id = state["incident_id"]
     with runtime.context["engine"].connect() as connection:
         connection.execution_options(isolation_level="REPEATABLE READ")
@@ -88,6 +89,7 @@ def timeline_node(state: TimelineState, runtime: Runtime[TimelineContext]) -> di
     entries.extend(TimelineEntry(observed_at=row.window_end, record=row) for row in evidence.latency_metrics)
     entries.sort(key=lambda entry: (entry.observed_at, entry.record.id))
     return {
+        "incident": incident,
         "timeline": TimelineResult(
             entries=entries, latency_changes=find_latency_changes(evidence.latency_metrics)
         )
